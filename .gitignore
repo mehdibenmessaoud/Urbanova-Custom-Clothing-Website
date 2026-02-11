@@ -1,0 +1,24 @@
+# Ignore all uploaded files
+uploads/
+Urbanova/admin_clothes_design/uploads/
+
+# Ignore designs and assets
+designs/
+assets/
+
+# Ignore logs and debug files
+logs/
+debug_save_design.log
+
+# Ignore editor configs
+.vscode/
+
+# Ignore main and admin config files
+config/
+admin_clothes_design/includes/config.php
+
+# Add more patterns below as needed
+.htaccess
+googlesitemap.xml
+googlec0b656ab28666f5c.html
+sitemap.xml

@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Color Picker Test</title>
+    <style>
+        .color-picker {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+        .color-option {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+            position: relative;
+        }
+        .color-option:hover, .color-option.active {
+            border-color: #333;
+            transform: scale(1.1);
+        }
+        .color-option .color-name {
+            position: absolute;
+            bottom: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        .color-option:hover .color-name {
+            opacity: 1;
+        }
+        .test-container {
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+        }
+        .product-select {
+            margin-bottom: 20px;
+        }
+        .debug-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>Color Picker Test</h1>
+        
+        <div class="product-select">
+            <label for="productSelect">Select a Product:</label>
+            <select id="productSelect">
+                <option value="">Choose a product...</option>
+            </select>
+        </div>
+        
+        <div>
+            <label>Color Picker:</label>
+            <div class="color-picker" id="dynamicColorPicker">
+                <div class="text-muted small">Select a product to see available colors</div>
+            </div>
+        </div>
+        
+        <div class="debug-info" id="debugInfo">
+            Debug information will appear here...
+        </div>
+        
+        <div>
+            <h3>Test Controls</h3>
+            <button onclick="testWithSampleData()">Test with Sample Data</button>
+            <button onclick="clearColorPicker()">Clear Color Picker</button>
+            <button onclick="testAJAX()">Test AJAX Call</button>
+        </div>
+    </div>
+
+    <script>
+        let products = [];
+        let currentProductColors = [];
+        
+        // Load products on page load
+        window.addEventListener('load', function() {
+            loadProducts();
+        });
+        
+        function loadProducts() {
+            fetch('ajax/get-products.php')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        products = data.products;
+                        populateProductSelect();
+                        log('Products loaded:', products.length);
+                    } else {
+                        log('Failed to load products:', data.message);
+                    }
+                })
+                .catch(error => {
+                    log('Error loading products:', error);
+                });
+        }
+        
+        function populateProductSelect() {
+            const select = document.getElementById('productSelect');
+            select.innerHTML = '<option value="">Choose a product...</option>';
+            
+            products.forEach(product => {
+                const option = document.createElement('option');
+                option.value = product.id;
+                option.textContent = product.name;
+                select.appendChild(option);
+            });
+            
+            select.addEventListener('change', function() {
+                const productId = this.value;
+                if (productId) {
+                    loadProductColors(productId);
+                } else {
+                    updateColorPicker([]);
+                }
+            });
+        }
+        
+        function loadProductColors(productId) {
+            log('Loading colors for product ID:', productId);
+            
+            fetch(`ajax/get-product-colors.php?product_id=${productId}`)
+                .then(response => {
+                    log('Response status:', response.status);
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    log('Color data received:', data);
+                    if (data.success) {
+                        currentProductColors = data.colors;
+                        updateColorPicker(data.colors);
+                        if (data.colors.length > 0) {
+                            selectColor(data.colors[0].color_name, data.colors[0].color_code);
+                        }
+                    } else {
+                        log('Failed to load colors:', data.message);
+                        updateColorPicker([]);
+                    }
+                })
+                .catch(error => {
+                    log('Error loading colors:', error);
+                    updateColorPicker([]);
+                });
+        }
+        
+        function updateColorPicker(colors) {
+            log('Updating color picker with colors:', colors);
+            
+            const colorPicker = document.getElementById('dynamicColorPicker');
+            
+            if (!colors || colors.length === 0) {
+                colorPicker.innerHTML = '<div class="text-muted small">No colors available for this product</div>';
+                return;
+            }
+            
+            const colorHTML = colors.map((color, index) => {
+                const colorCode = color.color_code || '#000000';
+                const isActive = index === 0 ? 'active' : '';
+                return `
+                    <div class="color-option ${isActive}" 
+                         data-color="${color.color_name}" 
+                         data-color-code="${colorCode}"
+                         data-color-id="${color.id}"
+                         style="background: ${colorCode};">
+                        <div class="color-name">${color.color_name}</div>
+                    </div>
+                `;
+            }).join('');
+            
+            colorPicker.innerHTML = colorHTML;
+            
+            // Add event listeners
+            colorPicker.querySelectorAll('.color-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    const colorName = this.dataset.color;
+                    const colorCode = this.dataset.colorCode;
+                    log('Color clicked:', colorName, colorCode);
+                    selectColor(colorName, colorCode);
+                });
+            });
+            
+            log('Color picker updated with', colors.length, 'colors');
+        }
+        
+        function selectColor(colorName, colorCode) {
+            log('Selecting color:', colorName, colorCode);
+            
+            // Update active state
+            document.querySelectorAll('.color-option').forEach(o => o.classList.remove('active'));
+            const selectedOption = document.querySelector(`[data-color="${colorName}"]`);
+            if (selectedOption) {
+                selectedOption.classList.add('active');
+            }
+        }
+        
+        function testWithSampleData() {
+            const sampleColors = [
+                { id: 1, color_name: 'Black', color_code: '#000000' },
+                { id: 2, color_name: 'White', color_code: '#ffffff' },
+                { id: 3, color_name: 'Red', color_code: '#ff0000' },
+                { id: 4, color_name: 'Blue', color_code: '#0000ff' }
+            ];
+            updateColorPicker(sampleColors);
+            log('Tested with sample data');
+        }
+        
+        function clearColorPicker() {
+            updateColorPicker([]);
+            log('Color picker cleared');
+        }
+        
+        function testAJAX() {
+            const productId = document.getElementById('productSelect').value;
+            if (productId) {
+                loadProductColors(productId);
+            } else {
+                log('Please select a product first');
+            }
+        }
+        
+        function log(...args) {
+            const debugInfo = document.getElementById('debugInfo');
+            const timestamp = new Date().toLocaleTimeString();
+            const message = `[${timestamp}] ${args.map(arg => 
+                typeof arg === 'object' ? JSON.stringify(arg, null, 2) : arg
+            ).join(' ')}`;
+            
+            debugInfo.textContent = message + '\n' + debugInfo.textContent;
+            console.log(...args);
+        }
+    </script>
+</body>
+</html> 
